@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from typing import Any
@@ -90,6 +91,14 @@ class SpeechResponseFormatter:
                 return f"Agora são {hora.group(1)}."
 
         if tool in {"obter_audio_windows", "definir_volume_windows", "definir_mudo_windows"}:
+            try:
+                payload = json.loads(text)
+            except ValueError:
+                payload = None
+            if isinstance(payload, dict) and isinstance(payload.get("mensagem"), str):
+                text = payload["mensagem"]
+                if payload.get("ok") is False:
+                    return cls._first_line(text) or cls._fallback(text)
             vol = re.search(r"Volume (?:atual|definido para)[:\s]+(\d+)%", text)
             mudo = re.search(r"Mudo:\s*(.+?)\.?$", text, re.MULTILINE)
             if tool == "definir_volume_windows" and vol:

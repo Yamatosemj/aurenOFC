@@ -369,15 +369,21 @@ def executar_ferramenta(item, permission_manager, memory_store) -> ToolResult:
         resultado = TOOL_HANDLERS[nome](argumentos_execucao, memory_store, contexto)
     except (OSError, RuntimeError, TypeError, ValueError, KeyError) as erro:
         pausa_incerta = nome == "controle_midia_windows" and argumentos.get("acao") == "pausar"
+        audio_incerto = nome in {"definir_volume_windows", "definir_mudo_windows"}
         if pausa_incerta:
             registrar_incerta = getattr(permission_manager, "registrar_pausa_midia_incerta", None)
             if callable(registrar_incerta):
                 registrar_incerta()
+        if audio_incerto:
+            registrar_audio_incerto = getattr(permission_manager, "registrar_audio_endpoint_incerto", None)
+            if callable(registrar_audio_incerto):
+                registrar_audio_incerto(nome)
         permission_manager.registrar_resultado(False, nome, argumentos)
         return ToolResult.failure(
             f"Falha ao executar '{nome}': {erro}",
-            error_code="media_state_unknown" if pausa_incerta else "exception",
-            data={"estado": "desconhecido"} if pausa_incerta else None,
+            error_code="media_state_unknown" if pausa_incerta else "audio_state_unknown" if audio_incerto else "exception",
+            data={"estado": "desconhecido", "comando_enviado": None}
+            if pausa_incerta or audio_incerto else None,
             tool_name=nome,
         )
 
@@ -420,5 +426,11 @@ def executar_ferramenta(item, permission_manager, memory_store) -> ToolResult:
         registrar_incerta = getattr(permission_manager, "registrar_pausa_midia_incerta", None)
         if callable(registrar_incerta):
             registrar_incerta()
+    if (nome in {"definir_volume_windows", "definir_mudo_windows"}
+            and not resultado_estruturado.ok
+            and (resultado_estruturado.data or {}).get("comando_enviado") is not False):
+        registrar_audio_incerto = getattr(permission_manager, "registrar_audio_endpoint_incerto", None)
+        if callable(registrar_audio_incerto):
+            registrar_audio_incerto(nome)
     permission_manager.registrar_resultado(resultado_estruturado.ok, nome, argumentos_execucao)
     return resultado_estruturado
