@@ -172,6 +172,29 @@ def test_running_event_loop_fails_without_starting_backend(monkeypatch):
     assert result.data["comando_enviado"] is False
 
 
+def test_offline_guard_blocks_unstubbed_real_backend(monkeypatch):
+    monkeypatch.setattr(windows_media, "_is_windows", lambda: True)
+
+    with pytest.raises(pytest.fail.Exception, match="Backend GSMTC real bloqueado"):
+        windows_media.pausar_midia_windows()
+
+
+def test_offline_guard_allows_synthetic_backend(monkeypatch):
+    target = FakeSession(4, 4, 5)
+
+    async def synthetic_pause():
+        return await windows_media._pause_with_manager(FakeManager(target))
+
+    monkeypatch.setattr(windows_media, "_is_windows", lambda: True)
+    monkeypatch.setattr(windows_media, "_pause", synthetic_pause)
+
+    result = windows_media.pausar_midia_windows()
+
+    assert result.ok is True
+    assert result.data["estado"] == "pausa_confirmada"
+    assert target.pause_calls == 1
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="PyWinRT e exclusivo do Windows")
 def test_pywinrt_import_contract_without_accessing_real_sessions():
     control = pytest.importorskip("winrt.windows.media.control")

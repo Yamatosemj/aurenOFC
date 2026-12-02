@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -47,6 +48,18 @@ def test_unambiguous_pause_phrases_use_local_choice(phrase):
 ])
 def test_other_phrases_are_not_deterministic_pause_orders(phrase):
     assert LocalDecisionEngine().choice(phrase).choice != "pause_media"
+
+
+@pytest.mark.parametrize("phrase", [
+    "“pausa a música”", "‘pause a música’", "«pause a música»",
+    "＂pause a música＂", "pausa a música？", "pausa a música﹖",
+    "pausa a música؟", "¿pausa a música", "pausa a música‽",
+])
+def test_unicode_quotes_and_questions_cannot_authorize_local_pause(phrase):
+    proposal = SimpleNamespace(name="controle_midia_windows", arguments='{"acao":"pausar"}')
+    assert LocalDecisionEngine().choice(phrase).choice != "pause_media"
+    assert fast_paths.planejar_comando_rapido(phrase) == []
+    assert not proposta_simples_exata(phrase, [proposal], [])
 
 
 def _harness(tmp_path, monkeypatch, manager, provider_calls):

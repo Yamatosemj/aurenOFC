@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 import time
+import unicodedata
 
 from core.utils import normalizar_nome
 
@@ -37,9 +38,21 @@ _PAUSE_PATTERN = re.compile(
 
 def _explicit_pause_order(raw: str, normalized: str) -> bool:
     """Aceita a frase inteira; pergunta, citacao e pedido composto se abstêm."""
-    if any(mark in raw for mark in ('?', '"', "'", '\n', '\r', ';', ':')):
+    if _PAUSE_PATTERN.fullmatch(normalized) is None:
         return False
-    return _PAUSE_PATTERN.fullmatch(normalized) is not None
+    # normalizar_nome remove pontuacao. Antes disso, rejeitamos sinais de
+    # pergunta/citacao, inclusive variantes Unicode e formas de compatibilidade.
+    compatible = unicodedata.normalize("NFKC", raw)
+    if any(mark in compatible for mark in ('?', '"', "'", '\n', '\r', ';', ':')):
+        return False
+    for char in raw:
+        name = unicodedata.name(char, "")
+        if (unicodedata.category(char) in {"Pi", "Pf"}
+                or "QUOTATION MARK" in name
+                or "QUESTION MARK" in name
+                or "INTERROBANG" in name):
+            return False
+    return True
 
 
 @dataclass(frozen=True)
