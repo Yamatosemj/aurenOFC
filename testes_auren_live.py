@@ -771,27 +771,30 @@ def run_smoke_tests() -> None:
 
     try:
         estado_audio = auren.obter_audio_windows()
-        audio_ok = estado_audio.startswith("Volume atual:") and "Mudo:" in estado_audio
-        record("Audio: leitura do estado", audio_ok, estado_audio)
+        audio_ok = estado_audio.ok and (estado_audio.data or {}).get("estado") == "observado"
+        record("Audio: leitura do estado", audio_ok, str(estado_audio))
         if audio_ok:
-            match_volume = re.search(r"Volume atual:\s*(\d+)%", estado_audio)
-            match_mute = re.search(r"Mudo:\s*(ativado|desativado)", estado_audio)
-            original_volume = int(match_volume.group(1)) if match_volume else None
-            original_mute = (match_mute.group(1) == "ativado") if match_mute else None
+            original_volume = estado_audio.data.get("percentual_observado")
+            original_mute = estado_audio.data.get("mudo_observado")
 
             if original_volume is not None:
                 set_same = auren.definir_volume_windows(original_volume)
                 read_back = auren.obter_audio_windows()
-                same_ok = f"{original_volume}%" in read_back and "Volume atual:" in read_back
-                record("Audio: definir volume e confirmar", "Volume definido para" in set_same and same_ok, f"set={set_same}; read={read_back}")
+                same_ok = (set_same.ok and read_back.ok
+                           and (read_back.data or {}).get("percentual_observado") == original_volume)
+                record("Audio: definir volume e confirmar", same_ok, f"set={set_same}; read={read_back}")
 
             if original_mute is not None:
                 opposite = auren.definir_mudo_windows(not original_mute)
-                restore = auren.definir_mudo_windows(original_mute)
-                final_audio = auren.obter_audio_windows()
-                expected_word = "ativado" if original_mute else "desativado"
-                mute_ok = expected_word in final_audio.lower()
-                record("Audio: mudo reversivel", "Mudo" in opposite and "Mudo" in restore and mute_ok, f"original={'ativado' if original_mute else 'desativado'}; final={final_audio}")
+                # Um efeito desconhecido nao autoriza outra operacao automatica.
+                if opposite.ok:
+                    restore = auren.definir_mudo_windows(original_mute)
+                    final_audio = auren.obter_audio_windows()
+                    mute_ok = (restore.ok and final_audio.ok
+                               and (final_audio.data or {}).get("mudo_observado") is original_mute)
+                    record("Audio: mudo reversivel", mute_ok, f"opposite={opposite}; restore={restore}; final={final_audio}")
+                else:
+                    record("Audio: mudo reversivel", False, f"opposite={opposite}; restauracao automatica nao tentada")
     except Exception as exc:
         record("Audio: leitura e reversibilidade", False, repr(exc))
 

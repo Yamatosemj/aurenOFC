@@ -291,6 +291,7 @@ class PermissionManager:
         self._fonte_nao_confiavel_pendente: str | None = None
         self._pausa_midia_na_tarefa = False
         self._pausa_midia_incerta_na_tarefa = False
+        self._audio_endpoint_incerto_na_tarefa: set[str] = set()
 
         # A politica base e definida por capacidade, nao por aplicativo ou
         # por cada nome concreto de ferramenta. Classificadores especificos
@@ -319,6 +320,7 @@ class PermissionManager:
         self._fonte_nao_confiavel_pendente = None
         self._pausa_midia_na_tarefa = False
         self._pausa_midia_incerta_na_tarefa = False
+        self._audio_endpoint_incerto_na_tarefa.clear()
 
     def checkpoint_limits(self) -> dict[str, Any]:
         """Preserva contadores e travas de uma tarefa que aguarda resposta."""
@@ -331,7 +333,9 @@ class PermissionManager:
             '_pausa_midia_na_tarefa',
             '_pausa_midia_incerta_na_tarefa',
         )
-        return {name: getattr(self, name) for name in fields}
+        checkpoint = {name: getattr(self, name) for name in fields}
+        checkpoint['_audio_endpoint_incerto_na_tarefa'] = tuple(sorted(self._audio_endpoint_incerto_na_tarefa))
+        return checkpoint
 
     def restore_limits(self, checkpoint: dict[str, Any]) -> None:
         """Retoma a tarefa sem renovar orcamentos nem afrouxar limites."""
@@ -349,6 +353,10 @@ class PermissionManager:
             setattr(self, name, checkpoint[name])
         self._pausa_midia_na_tarefa = bool(checkpoint.get('_pausa_midia_na_tarefa', False))
         self._pausa_midia_incerta_na_tarefa = bool(checkpoint.get('_pausa_midia_incerta_na_tarefa', False))
+        self._audio_endpoint_incerto_na_tarefa = {
+            name for name in checkpoint.get('_audio_endpoint_incerto_na_tarefa', ())
+            if name in {'definir_volume_windows', 'definir_mudo_windows'}
+        }
         # O checkpoint preserva o orçamento, nunca uma autorização anterior.
         # Toda nova ação volta a passar por autorizar() e, se exigido, confirmar().
         self.last_authorized_action_signature = None
@@ -361,6 +369,11 @@ class PermissionManager:
     def registrar_pausa_midia_incerta(self) -> None:
         """Impede repetir uma pausa cujo efeito fisico nao foi confirmado."""
         self._pausa_midia_incerta_na_tarefa = True
+
+    def registrar_audio_endpoint_incerto(self, nome_ferramenta: str) -> None:
+        """Impede repetir o mesmo ajuste apos efeito nao confirmado."""
+        if nome_ferramenta in {'definir_volume_windows', 'definir_mudo_windows'}:
+            self._audio_endpoint_incerto_na_tarefa.add(nome_ferramenta)
 
     def registrar_resultado(self, sucesso: bool, nome_ferramenta: str | None = None, argumentos: dict[str, Any] | None = None) -> None:
         """Registra o resultado da execucao e atualiza as travas anti-loop."""
@@ -569,6 +582,9 @@ class PermissionManager:
         if (self._pausa_midia_incerta_na_tarefa and nome_ferramenta == "controle_midia_windows"
                 and argumentos.get("acao") == "pausar"):
             return PermissionLevel.BLOCKED, "Nova pausa bloqueada: a tentativa anterior tem efeito desconhecido nesta tarefa."
+
+        if nome_ferramenta in self._audio_endpoint_incerto_na_tarefa:
+            return PermissionLevel.BLOCKED, "Novo ajuste bloqueado: a tentativa anterior nao confirmou o estado nesta tarefa."
 
         if (self._pausa_midia_na_tarefa and nome_ferramenta == "controle_midia_windows"
                 and argumentos.get("acao") == "play_pause"):

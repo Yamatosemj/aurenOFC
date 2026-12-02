@@ -40,6 +40,16 @@ O backend requer Windows 10 1809 ou posterior e um player que publique sessão n
 
 **Limites residuais:** o estado verificado é o publicado pelo player ao Windows, não prova áudio audível em todos os casos; Spotify e outros players ainda não foram validados com mídia sintética. O backend não distingue música de vídeo quando o player não informa o tipo. Uma nova sessão pode surgir entre a enumeração e o comando; a pausa continua vinculada ao objeto inicialmente escolhido. A etapa textual 3.2 usa apenas testes offline para o Harness e não valida PTT, reconhecimento de fala ou o caminho completo com mídia real.
 
+### Consulta, volume e mudo do endpoint (correção candidata)
+
+`obter_audio_windows`, `definir_volume_windows` e `definir_mudo_windows` mantêm nomes, argumentos, schemas e política de autorização. Seus retornos diretos passam a ser `ToolResult`, com `ok`, `error_code`, `message` e `data`. A consulta devolve `estado=observado`, `percentual_observado`, `volume_escalar_observado` e `mudo_observado` somente quando as duas leituras COM no endpoint terminam. Falhas de abertura ou leitura são `audio_endpoint_unavailable` ou `audio_read_failed`; nenhum estado é inventado.
+
+Cada ajuste usa **a mesma instância de endpoint COM** para enviar a alteração e reler a propriedade correspondente antes de declarar `estado=confirmado`. O resultado registra `percentual_solicitado`/`percentual_observado` ou `mudo_solicitado`/`mudo_observado`, além de `comando_enviado`. O escalar de volume é `float32` entre 0 e 1; o percentual observado é arredondado ao inteiro mais próximo, com meio ponto para cima. Sucesso exige que o percentual arredondado corresponda ao solicitado. Uma leitura fora da faixa, não finita ou que falhe após o envio gera `audio_state_unknown`, com valor observado indisponível; divergência legível gera `audio_state_mismatch` e `estado=divergente`. Nenhum desses caminhos declara sucesso. Falha antes do envio usa `estado=falha` e `comando_enviado=False`.
+
+O Dispatcher registra ajustes enviados mas não confirmados no PermissionManager. Uma segunda operação da **mesma tool na mesma tarefa** é bloqueada, inclusive após checkpoint/retomada; nova tarefa reinicia essa trava. A política base AUTO/CONFIRM/BLOCKED não muda. Mensagens de sucesso como `Volume definido para 37%.` continuam legíveis, enquanto `for_model()` transporta os dados estruturados. A conclusão local do Harness, a formatação falada e o runner Live manual foram adaptados para esse contrato; o runner Live **não foi executado** nesta correção. Pytest bloqueia o endpoint COM real por padrão e usa somente interfaces sintéticas.
+
+**Limite:** a leitura posterior confirma o valor publicado pelo endpoint selecionado naquele instante. Não mede volume audível, mixer por aplicativo ou mudança posterior por outro processo. O arredondamento pode ocultar diferenças menores que meio ponto percentual; por isso o escalar bruto também acompanha o resultado. Não houve teste físico de volume/mudo nesta PR.
+
 Fluxo de execução:
 
 ```text

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
@@ -213,6 +214,13 @@ def _mensagem_conclusao_local(
     if ferramenta == "listar_abas" and multietapa_browser and resultado:
         return "Concluído: as abas solicitadas foram abertas e verificadas com sucesso."
     if ferramenta in terminal_result_tools and resultado:
+        if ferramenta in {"obter_audio_windows", "definir_volume_windows", "definir_mudo_windows"}:
+            try:
+                payload = json.loads(resultado)
+            except (TypeError, ValueError):
+                payload = None
+            if isinstance(payload, dict) and payload.get("ok") is True and isinstance(payload.get("mensagem"), str):
+                return payload["mensagem"]
         return str(resultado)
 
     mensagens = {
