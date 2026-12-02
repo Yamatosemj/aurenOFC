@@ -189,7 +189,7 @@ def test_pywinrt_import_contract_without_accessing_real_sessions():
 def test_local_pause_intent_maps_to_explicit_action():
     for phrase in ("pausa", "pause", "pausar"):
         decision = LocalDecisionEngine().choice(phrase)
-        assert decision.choice == "control_media"
+        assert decision.choice == "pause_media"
         assert decision.arguments == {"acao": "pausar"}
 
 

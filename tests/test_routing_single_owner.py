@@ -52,6 +52,7 @@ def _stub_ferramentas(monkeypatch) -> list[tuple[str, dict]]:
     monkeypatch.setitem(dispatcher.TOOL_HANDLERS, "obter_status_windows", lambda args, mem, ctx: chamadas.append(("obter_status_windows", {})) or "status ok")
     monkeypatch.setitem(dispatcher.TOOL_HANDLERS, "abrir_nova_aba", lambda args, mem, ctx: chamadas.append(("abrir_nova_aba", {"url": args["url"]})) or "Abri uma nova aba.")
     monkeypatch.setitem(dispatcher.TOOL_HANDLERS, "navegar_navegador", lambda args, mem, ctx: chamadas.append(("navegar_navegador", {"url": args["url"]})) or f"Naveguei para {args['url']}")
+    monkeypatch.setitem(dispatcher.TOOL_HANDLERS, "controle_midia_windows", lambda args, mem, ctx: chamadas.append(("controle_midia_windows", {"acao": args["acao"]})) or ToolResult.success("Pausa confirmada.", data={"estado": "pausa_confirmada"}))
     return chamadas
 
 
@@ -122,9 +123,9 @@ def test_atalhos_preservam_politicas_do_executor(monkeypatch):
 
 
 def test_escolhas_sem_executor_local_continuam_indo_ao_modelo(monkeypatch):
-    """control_media / set_volume / set_mute sao decididas pelo Router mas nao viram atalho (comportamento atual)."""
+    """Demais controles de midia, volume e mudo seguem ao modelo."""
     router = Router()
-    for frase, escolha in (("pausa", "control_media"), ("proxima", "control_media"),
+    for frase, escolha in (("proxima", "control_media"),
                            ("coloque o volume em 40", "set_volume"), ("ative o mudo", "set_mute")):
         chamadas = _stub_ferramentas(monkeypatch)
         assert router.decidir_local(frase).choice == escolha

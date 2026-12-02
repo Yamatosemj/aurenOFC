@@ -69,15 +69,15 @@ TaskSpec v1 (core/task_spec.py)
 
 O fluxo normal do Auren usa a fábrica [`auren.criar_harness`](../../auren.py), Router, heurísticas de [`LocalDecisionEngine`](../../core/local_decision.py), atalhos em [`tools/fast_paths.py`](../../tools/fast_paths.py) e, quando aplicável, o modelo; ações seguem **sempre** pelo Dispatcher.
 
-`Router.route_task_spec` existe, mas o código o descreve como **não substituto do roteamento normal**. As escolhas de áudio (`set_volume`, `set_mute`, `control_media`) reconhecidas por `LocalDecisionEngine` não são promovidas automaticamente ao conjunto de atalhos executados pelo `tools/fast_paths.py` na configuração normal; esse conjunto contém status do sistema, abertura de abas, URLs e sites conhecidos.
+`Router.route_task_spec` existe, mas o código o descreve como **não substituto do roteamento normal**. Apenas a pausa de mídia inequívoca (`pause_media`) foi promovida ao fast path padrão. Volume, mudo e demais controles de mídia continuam fora desse atalho; status do sistema, abas, URLs e sites conhecidos permanecem como antes.
 
 Quando `AUREN_EXPERIMENT_CAPABILITY_AUDIO` assume um valor verdadeiro (`1`, `true`, `sim`, `yes`, `on`), [`try_execute`](../../core/capability_audio_runtime.py) é chamado pelo caminho de `comando_rapido` em `auren.py`:
 
 1. Monta e valida TaskSpec com frase da solicitação.
 2. Resolve intenção e exige `status=resolved`, `route=local` e `capability_id=controlar_audio`.
-3. Converte `consultar`, `volume`, `mudo`, `mudo_off`, `pausar`, `play_pause`, `proxima` e `anterior` em **tool calls** já registradas. `pausar` usa a sessão GSMTC; `play_pause` permanece uma alternância legada explícita.
+3. Converte `consultar`, `volume`, `mudo`, `mudo_off`, `play_pause`, `proxima` e `anterior` em **tool calls** já registradas. `pausar` não é executado pelo experimento: volta ao Router padrão, onde apenas um pedido estrito pode acionar o executor GSMTC. `play_pause` permanece uma alternância legada explícita.
 4. Encaminha ao **`executar_ferramenta` injetado**, que leva ao Dispatcher → contrato → PermissionManager → ToolResult; valida tipo e `ok`.
-5. Se não casar intenção ou a execução falhar, normalmente retorna `False` e permite que o caminho normal tente resolver a mensagem. Para `pausar`, falha ou estado incerto encerra a tentativa com a mensagem recebida, sem fallback que possa alternar a reprodução.
+5. Se não casar intenção ou a execução falhar, retorna `False` e permite que o caminho normal tente resolver a mensagem. Para a pausa estrita, o fast path padrão encerra a tentativa mesmo em falha ou estado incerto, sem fallback para modelo ou alternância.
 
 Portanto, **flag ativa não é autorização**, e o experimento **não** altera o pipeline PTT/STT/TTS. Ele é sobre volume/mudo/mídia do **Windows**, não sobre escuta contínua ou síntese de voz. O [`core/capability_audio_experiment.py`](../../core/capability_audio_experiment.py) executa apenas uma **matriz sintética de 12 frases**, comparando contagem/resolução com Router, sem ferramenta real, sem modelo e sem cobrança de tokens. Os scripts [ativar](../../scripts/experimentos/ATIVAR_EXPERIMENTO_AUDIO.bat) e [desativar](../../scripts/experimentos/DESATIVAR_EXPERIMENTO_AUDIO.bat) só preparam flag ambiental e chamam `py main.py` no processo lançado.
 

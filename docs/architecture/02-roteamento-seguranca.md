@@ -48,8 +48,9 @@ O diagrama resume **chamadas de ferramentas**; consultas ao modelo, registro da 
 ### Fast path determinístico
 
 - [Router.decidir_local](../../core/router.py) delega ao `LocalDecisionEngine.choice` e **não chama API nem executa ferramenta**.
-- Escolhas atualmente **executadas localmente**: `get_system_status`, `open_tabs`, `open_url`, `open_known_site`. Consulte `ESCOLHAS_EXECUTADAS_LOCALMENTE` antes de acrescentar atalhos.
-- As escolhas `control_media`, `set_volume`, `set_mute` podem ser **identificadas** localmente, mas **não são executadas como fast path** na rota principal: seguem ao modelo. Não confundir reconhecimento com implementação de atalho.
+- Escolhas atualmente **executadas localmente**: `get_system_status`, `open_tabs`, `open_url`, `open_known_site` e `pause_media`. Consulte `ESCOLHAS_EXECUTADAS_LOCALMENTE` antes de acrescentar atalhos.
+- `pause_media` exige que a frase inteira seja um pedido inequívoco de pausa. A regra se abstém em perguntas, negações, citações, alternância `play/pause`, destino nomeado e pedidos compostos. As demais escolhas `control_media`, `set_volume` e `set_mute` continuam seguindo ao modelo.
+- O Harness planeja a chamada `controle_midia_windows(acao="pausar")` e a guarda semântica dispensa a consulta ao provider somente quando proposta e pedido correspondem exatamente à regra local. Contrato, PermissionManager e executor GSMTC continuam no Dispatcher. O ToolResult encerra o fast path inclusive em falha ou estado desconhecido, sem repetição pelo modelo.
 - [tools/fast_paths.py](../../tools/fast_paths.py) cria um objeto com `name`, `arguments` em JSON e `call_id`, passando ao callback de execução fornecido por [auren.criar_harness](../../auren.py). Cada aba solicitada produz uma chamada individual; interrompe na primeira falha.
 - A resposta compacta do fast path preserva **compatibilidade textual** com o [harness_fast_path.py](../../core/harness_fast_path.py). O ciclo de tools vindas do modelo usa `ToolResult.ok` como critério principal de resultado. Essa distinção é importante para futuras migrações.
 
@@ -59,7 +60,7 @@ O diagrama resume **chamadas de ferramentas**; consultas ao modelo, registro da 
 - Ambiguidade ou ausência de domínio claro produz **fallback ao registro completo**; o Router não é barreira de segurança, é otimização de contexto/seleção. Um subconjunto também **não significa autorização prévia**.
 - Spotify desktop tem conjunto especializado, evitando carregar tools de browser apenas porque a palavra Spotify apareceu; conferir os detalhes por padrão.
 - [core.AurenOrchestrator](../../core/orchestrator.py) chama `Router.select_tools` e entrega a lista ao provider. A decisão do modelo sobre uma função pode falhar/ser ambígua; o Dispatcher ainda precisa validar tudo.
-- [Router.route_task_spec](../../core/router.py), `CapabilityResolver`, `TaskSpec` e `IntentResolver` **existem**, mas **não substituem o fluxo de produção**. A execução local de capability áudio está sujeita à flag `AUREN_EXPERIMENT_CAPABILITY_AUDIO` em [capability_audio_runtime.py](../../core/capability_audio_runtime.py); mesmo ali é injetado o executor normal. Ver [test_routing_single_owner.py](../../tests/test_routing_single_owner.py).
+- [Router.route_task_spec](../../core/router.py), `CapabilityResolver`, `TaskSpec` e `IntentResolver` **existem**, mas **não substituem o fluxo de produção**. A execução experimental das outras ações de áudio permanece sujeita à flag `AUREN_EXPERIMENT_CAPABILITY_AUDIO`; a pausa estrita usa o Router padrão mesmo sem essa flag. Ver [test_routing_single_owner.py](../../tests/test_routing_single_owner.py) e [test_local_media_pause_stage32.py](../../tests/test_local_media_pause_stage32.py).
 
 ## 3. Registro, contrato e validação real
 

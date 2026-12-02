@@ -282,6 +282,8 @@ def proposta_simples_exata(
 
     if escolha == "set_volume":
         return propostas == [("definir_volume_windows", {"percentual": args["percentual"]})]
+    if escolha == "pause_media":
+        return propostas == [("controle_midia_windows", {"acao": "pausar"})]
     if escolha == "set_mute":
         return propostas == [("definir_mudo_windows", {"ativado": args["ativado"]})]
     if escolha == "control_media" and args["acao"] in {"proxima", "anterior", "parar"}:

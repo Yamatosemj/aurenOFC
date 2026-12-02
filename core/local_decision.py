@@ -15,10 +15,31 @@ SITES_CONHECIDOS: dict[str, str] = {
     "discord": "https://discord.com/app",
 }
 
-# Escolhas que o executor local (tools/fast_paths.py) realmente executa hoje.
-# As demais (control_media, set_volume, set_mute) sao decididas aqui mas seguem
-# para o modelo, como antes: promover uma delas a atalho seria mudar comportamento.
-ESCOLHAS_EXECUTADAS_LOCALMENTE = frozenset({"get_system_status", "open_tabs", "open_url", "open_known_site"})
+# Somente a pausa explicita foi promovida entre os controles de midia.
+# As demais acoes de audio continuam seguindo ao modelo.
+ESCOLHAS_EXECUTADAS_LOCALMENTE = frozenset({
+    "get_system_status", "open_tabs", "open_url", "open_known_site", "pause_media",
+})
+
+_PAUSE_TARGET = r"(?:musica|midia|reproducao|faixa|video|audio)"
+_PAUSE_OBJECT = rf"(?:(?:a|o|essa|esse|esta|este)\s+)?{_PAUSE_TARGET}"
+_PAUSE_FORMS = (
+    rf"(?:pausa|pause|pausar)(?:\s+{_PAUSE_OBJECT}(?:\s+(?:atual|que esta tocando))?)?",
+    rf"(?:da|de)\s+uma\s+pausa\s+(?:na|no)\s+{_PAUSE_TARGET}",
+    rf"(?:coloque|coloca|deixe|deixa)\s+(?:a|o)\s+{_PAUSE_TARGET}\s+(?:em pausa|pausad[ao])",
+    rf"quero\s+que\s+(?:voce\s+)?(?:pause|pausa)\s+{_PAUSE_OBJECT}",
+)
+_PAUSE_PATTERN = re.compile(
+    rf"(?:auren\s+)?(?:por favor\s+)?(?:{'|'.join(_PAUSE_FORMS)})"
+    r"(?:\s+(?:agora|por favor|pra mim|para mim|por um momento)){0,2}"
+)
+
+
+def _explicit_pause_order(raw: str, normalized: str) -> bool:
+    """Aceita a frase inteira; pergunta, citacao e pedido composto se abstêm."""
+    if any(mark in raw for mark in ('?', '"', "'", '\n', '\r', ';', ':')):
+        return False
+    return _PAUSE_PATTERN.fullmatch(normalized) is not None
 
 
 @dataclass(frozen=True)
@@ -75,8 +96,11 @@ class LocalDecisionEngine:
         if normalized in status:
             return self._result("get_system_status", confidence=0.995, started=started)
 
+        if _explicit_pause_order(raw, normalized):
+            return self._result("pause_media", confidence=0.995, arguments={"acao": "pausar"}, started=started)
+
         media = {
-            "pausa", "pause", "pausar", "play", "toca", "retoma", "retomar",
+            "play", "toca", "retoma", "retomar",
             "proxima", "proximo", "anterior", "para a musica", "parar musica",
         }
         if normalized in media:
@@ -86,8 +110,6 @@ class LocalDecisionEngine:
                 acao = "anterior"
             elif normalized in {"para a musica", "parar musica"}:
                 acao = "parar"
-            elif normalized in {"pausa", "pause", "pausar"}:
-                acao = "pausar"
             else:
                 acao = "play_pause"
             return self._result("control_media", confidence=0.96, arguments={"acao": acao}, started=started)

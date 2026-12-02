@@ -87,7 +87,7 @@ def test_audio_runtime_does_not_capture_music_search(monkeypatch):
     assert metadata["reason"] == "not_resolved_audio_local"
 
 
-def test_failed_pause_does_not_fall_back_to_normal_route(monkeypatch):
+def test_promoted_pause_is_not_executed_by_experiment(monkeypatch):
     monkeypatch.setenv(ENV_FLAG, "1")
     calls = []
 
@@ -95,8 +95,9 @@ def test_failed_pause_does_not_fall_back_to_normal_route(monkeypatch):
         calls.append(json.loads(item.arguments))
         return ToolResult.failure("Pausa nao confirmada.", error_code="media_state_unknown")
 
-    handled, message, metadata = try_execute("pausa a música", executar_ferramenta=execute)
-    assert handled is True
-    assert message == "Nao consegui confirmar a pausa da midia: Pausa nao confirmada."
-    assert calls == [{"acao": "pausar"}]
-    assert metadata["reason"] == "pause_not_confirmed"
+    for phrase in ("pausa a música", "não pause a música"):
+        handled, message, metadata = try_execute(phrase, executar_ferramenta=execute)
+        assert handled is False
+        assert message == ""
+        assert metadata["reason"] == "pause_promoted_to_standard_path"
+    assert calls == []
