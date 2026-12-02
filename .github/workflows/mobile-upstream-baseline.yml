@@ -1,0 +1,57 @@
+name: Mobile upstream baseline (isolated)
+
+on:
+  push:
+    branches:
+      - mobile/upstream-baseline-20261202
+    paths:
+      - '.github/workflows/mobile-upstream-baseline.yml'
+
+permissions: {}
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      UPSTREAM_SHA: c4926981c5902c3d80334621b1dc08cd6a9f6aab
+    steps:
+      - name: Obtain only the public upstream source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/judejulius/jarvis.git
+          git -C upstream fetch --depth=1 origin "$UPSTREAM_SHA"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_SHA"
+          test -f upstream/LICENSE
+          git -C upstream show -s --format='%H'
+      - name: Build and test unchanged Android source
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?JDK 21 not available}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mobile-upstream-baseline-reports
+          path: |
+            upstream/app/build/test-results/
+            upstream/app/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Preserve baseline APKs for later review (not an Auren release)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mobile-upstream-baseline-NOT-FOR-INSTALL
+          path: |
+            upstream/app/build/outputs/apk/debug/*.apk
+            upstream/LICENSE
+          if-no-files-found: error
+          retention-days: 7
