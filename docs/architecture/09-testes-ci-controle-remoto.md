@@ -17,6 +17,8 @@
 | **Teste por comentário na PR** | [`auren-chat-tests.yml`](../../.github/workflows/auren-chat-tests.yml), evento `issue_comment`, próprio dono | Aceita **somente** `AUREN_TESTE_V1 pytest <SHA40>` de PR aberta e interna. Validação hospedada + execução pytest no runner pessoal, **sem chave API**; não autoriza Live |
 | **Runner manual do Auren** | [`testes_auren_live.py`](../../testes_auren_live.py), explicitamente ou sob watchdog | Baterias L0/L1/L2/L4/L5 e relatório `logs/testes/RESULTADO_TESTE_AUREN.txt`; **fora** da coleta pytest normal. [`testes_auren.py`](../../testes_auren.py) é fachada legada |
 
+**Barreira offline de GSMTC:** [`tests/conftest.py`](../../tests/conftest.py) bloqueia por padrão a entrada `_pause` do backend real durante pytest e falha imediatamente se um teste esquecer de injetar o efeito simulado. Os testes de seleção com `_pause_with_manager` e sessões sintéticas continuam ativos; um teste explícito pode substituir `_pause` por uma coroutine sintética. A barreira vale para pytest, não para os scripts Live autorizados separadamente.
+
 **Evidência recente:** a PR #128 passou [Linux completo](https://github.com/Yamatosemj/aurenOFC/actions/runs/38098004028) com **556 passed/24 skipped** e [focados Linux/Windows](https://github.com/Yamatosemj/aurenOFC/actions/runs/38098004152) com **166 passed/15 skipped** Linux, **181 passed** Windows hospedado e **110 passed** em modo seguro por sistema. Esses totais são **daquelas execuções**, não meta, garantia futura ou contagem obrigatória de todos os testes.
 
 ## 2. Fronteiras de segurança e diferença entre CI e Live

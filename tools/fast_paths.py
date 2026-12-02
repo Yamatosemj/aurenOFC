@@ -36,6 +36,18 @@ def _texto(resultado) -> str:
     return f"{_PREFIXO_FALHA_ATALHO}{texto}"
 
 
+def _texto_pausa(resultado) -> str:
+    """Traduz o ToolResult da pausa sem sugerir sucesso quando falta evidencia."""
+    if resultado.ok:
+        return resultado.message
+    if resultado.error_code == "media_state_unknown":
+        return f"Nao consegui confirmar a pausa da midia: {resultado.message}"
+    texto = str(resultado.message or "")
+    if any(marker in texto.lower() for marker in _MARCADORES_FALHA_ATALHO):
+        return texto
+    return f"Nao consegui pausar a midia: {texto}"
+
+
 def planejar_comando_rapido(mensagem, router=None):
     """Apenas DESCREVE as ferramentas do atalho; nao executa nem autoriza.
 
@@ -54,6 +66,9 @@ def planejar_comando_rapido(mensagem, router=None):
 
     if escolha == "get_system_status":
         return [chamada("obter_status_windows", {})]
+
+    if escolha == "pause_media":
+        return [chamada("controle_midia_windows", {"acao": "pausar"})]
 
     if escolha == "open_tabs":
         quantidade = int(args["quantidade"])
@@ -76,7 +91,7 @@ def comando_rapido(mensagem, executar_ferramenta, router=None):
       - quem decide se existe atalho (e qual) e o Router (`Router.decidir_local`);
       - quem executa e o Dispatcher, via `executar_ferramenta(item) -> ToolResult`.
     Aqui ficam apenas as politicas do atalho (faixa de abas, repeticao, formato da
-    resposta). Escolhas sem executor local (control_media, set_volume, set_mute,
+    resposta). Escolhas sem executor local (outros control_media, set_volume, set_mute,
     unknown_or_complex) retornam (False, "") e o pedido segue para o modelo.
     """
     texto = mensagem.strip()
@@ -88,6 +103,11 @@ def comando_rapido(mensagem, executar_ferramenta, router=None):
     # devem depender de o modelo decidir espontaneamente chamar a ferramenta.
     if escolha == "get_system_status":
         return True, _texto(_chamar(executar_ferramenta, "obter_status_windows", {}))
+
+    if escolha == "pause_media":
+        # Resultado terminal, inclusive quando a pausa nao foi confirmada:
+        # nao devolvemos a tentativa ao modelo nem repetimos a acao.
+        return True, _texto_pausa(_chamar(executar_ferramenta, "controle_midia_windows", {"acao": "pausar"}))
 
     # Quantidade explicita de abas: "Abra duas abas" abre duas novas abas a partir do estado atual.
     if escolha == "open_tabs":

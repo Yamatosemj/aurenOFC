@@ -72,6 +72,13 @@ Para voz:
 scripts/iniciar/AUREN_VOZ.bat
 ```
 
+No canal textual, pedidos inequívocos como **“Auren, pausa a música”** usam a
+pausa GSMTC local sem chamar o provider nem exigir a flag experimental de áudio.
+O resultado informa pausa confirmada, mídia já pausada ou a falha observada;
+perguntas, negações e pedidos de alternância não entram nesse atalho. É preciso
+um player que publique uma sessão de mídia no Windows. Esta etapa ainda não
+integra o comando ao PTT.
+
 ## Interface local no Chrome (candidata)
 
 Para abrir o novo visual de orbe inspirado no protótipo fornecido pelo proprietário, no Windows execute:
